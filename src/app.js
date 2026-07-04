@@ -117,6 +117,16 @@ function createApp() {
     res.send(demoHtml);
   });
 
+  // ── /console — live WebSocket test console ─────────────────────────
+  // This file already existed in docs/ but was never actually wired up
+  // to a route, so it was unreachable.
+  const consoleHtml = fs.readFileSync(path.join(__dirname, 'docs/console.html'), 'utf8');
+  app.get('/console', (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(consoleHtml);
+  });
+
   // ── 404 ───────────────────────────────────────────────────────────
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found', hint: 'See /docs for the API reference' });

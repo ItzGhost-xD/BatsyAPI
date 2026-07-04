@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  * GitHub    : https://github.com/ItzGhost-xD/BatsyAPI
  * License   : MIT © 2024 Veyron Labs
@@ -41,8 +41,16 @@ function createApp() {
     allowedHeaders: ['Authorization', 'x-api-key', 'Accept'],
   }));
   app.use(compression());
-  app.use(express.json({ limit: '16kb' }));
   app.use(morgan('short', { stream: { write: (m) => logger.info(m.trim()) } }));
+
+  // ── Deploy webhook — MUST be mounted before express.json() ─────────
+  // It needs the raw, unparsed body to verify GitHub's HMAC signature.
+  // (Previously this was mounted after express.json(), which had already
+  // consumed the request stream — the raw-body capture always saw an
+  // empty body, so signature verification could never actually succeed.)
+  app.use('/deploy', deployRouter);
+
+  app.use(express.json({ limit: '16kb' }));
 
   // ── Global middleware ──────────────────────────────────────────────
   app.use(apiLimiter);
@@ -100,7 +108,6 @@ function createApp() {
 
   app.use('/v1',     v1);
   app.use('/health', healthRouter);
-  app.use('/deploy', deployRouter);
 
   // ── Root — interactive dashboard ──────────────────────────────────
   const demoHtml = fs.readFileSync(path.join(__dirname, 'docs/demo.html'), 'utf8');

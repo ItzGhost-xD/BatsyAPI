@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  */
 
@@ -66,7 +66,7 @@ router.get('/', async (req, res) => {
       },
       meta: {
         project:   'BatsyAPI',
-        developer: 'Venom',
+        developer: 'Ghost',
         team:      'Veyron Labs',
         github:    'https://github.com/ItzGhost-xD/BatsyAPI',
       },

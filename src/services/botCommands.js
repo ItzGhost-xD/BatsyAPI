@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  * GitHub    : https://github.com/ItzGhost-xD/BatsyAPI
  * License   : MIT © 2024 Veyron Labs
@@ -9,7 +9,7 @@
 const { EmbedBuilder, Colors } = require('discord.js');
 const config = require('../../config');
 
-const API_URL = process.env.API_BASE_URL || 'https://api.yourdomain.com';
+const API_URL = process.env.API_BASE_URL || 'https://api.nothimhacker.space';
 
 // ── Main help embed ───────────────────────────────────────────────────
 function buildHelpEmbed(client) {
@@ -24,16 +24,16 @@ function buildHelpEmbed(client) {
     .setTitle('👋 Hey! I\'m Batsy')
     .setDescription(
       'I track Discord presence in real-time — status, Spotify, games, rich presence, and more.\n' +
-      'Built by **Venom** @ **Veyron Labs**.'
+      'Built by **Ghost** @ **Veyron Labs**.'
     )
     .addFields(
       {
-        name: '🌐 Dashboard',
+        name: 'Dashboard',
         value: `[Open Dashboard](${API_URL}) — live presence cards, WebSocket demo, docs`,
         inline: false,
       },
       {
-        name: '📡 REST API',
+        name: 'REST API',
         value: [
           `\`GET ${API_URL}/v1/users/:id\` — full presence`,
           `\`GET ${API_URL}/v1/users/:id/status\` — status only`,
@@ -43,22 +43,22 @@ function buildHelpEmbed(client) {
         inline: false,
       },
       {
-        name: '🔌 WebSocket',
+        name: 'WebSocket',
         value: `Connect to \`${API_URL.replace('https','wss').replace('http','ws')}/ws\`\nSend \`{"type":"SUBSCRIBE","userId":"YOUR_ID"}\` to get live updates`,
         inline: false,
       },
       {
-        name: '📖 Docs',
+        name: 'Docs',
         value: `[Swagger UI](${API_URL}/docs) — full interactive API reference`,
         inline: true,
       },
       {
-        name: '💻 GitHub',
+        name: 'GitHub',
         value: '[ItzGhost-xD/BatsyAPI](https://github.com/ItzGhost-xD/BatsyAPI)',
         inline: true,
       },
       {
-        name: '⚡ How to use',
+        name: 'How to use',
         value: [
           '1. Get your Discord User ID (Settings → Advanced → Developer Mode → right-click yourself → Copy ID)',
           `2. Open \`${API_URL}/v1/users/YOUR_ID\` in a browser`,
@@ -68,7 +68,7 @@ function buildHelpEmbed(client) {
         inline: false,
       },
       {
-        name: '🤖 Bot Status',
+        name: 'Bot Status',
         value: [
           `**Ping:** ${ping}ms`,
           `**Guilds:** ${client?.guilds?.cache?.size ?? '—'}`,
@@ -78,7 +78,7 @@ function buildHelpEmbed(client) {
       }
     )
     .setFooter({
-      text: `BatsyAPI by Venom @ Veyron Labs • ${new Date().toLocaleString()}`,
+      text: `BatsyAPI by Ghost @ Veyron Labs • ${new Date().toLocaleString()}`,
     })
     .setTimestamp();
 }
@@ -118,7 +118,7 @@ function buildPresenceEmbed(data, userId) {
   // Custom status
   if (acts.customStatus?.state) {
     embed.addFields({
-      name: '💬 Custom Status',
+      name: 'Custom Status',
       value: `${acts.customStatus.emoji?.name || ''} ${acts.customStatus.state}`.trim(),
       inline: true,
     });
@@ -128,7 +128,7 @@ function buildPresenceEmbed(data, userId) {
   if (acts.spotify) {
     const sp = acts.spotify;
     embed.addFields({
-      name: '🎵 Listening to Spotify',
+      name: 'Listening to Spotify',
       value: `**${sp.song}** by ${sp.artist}\n${sp.album ? `on *${sp.album}*` : ''}\n[Open Track](${sp.trackUrl || 'https://spotify.com'})`,
       inline: false,
     });
@@ -137,7 +137,7 @@ function buildPresenceEmbed(data, userId) {
   // Games
   (acts.games || []).forEach(g => {
     embed.addFields({
-      name: '🎮 Playing',
+      name: 'Playing',
       value: `**${g.name}**${g.details ? `\n${g.details}` : ''}${g.state ? `\n${g.state}` : ''}`,
       inline: true,
     });
@@ -147,7 +147,7 @@ function buildPresenceEmbed(data, userId) {
   if (acts.streaming) {
     const st = acts.streaming;
     embed.addFields({
-      name: '🔴 Live Streaming',
+      name: 'Live Streaming',
       value: `**${st.name}**${st.details ? `\n${st.details}` : ''}\n[Watch](${st.url || ''})`,
       inline: true,
     });
@@ -155,11 +155,11 @@ function buildPresenceEmbed(data, userId) {
 
   embed
     .addFields({
-      name: '🔗 Live Card',
+      name: 'Live Card',
       value: `[View Full Presence Card](${API_URL}/v1/users/${userId})`,
       inline: false,
     })
-    .setFooter({ text: `BatsyAPI by Venom @ Veyron Labs • Updated` })
+    .setFooter({ text: `BatsyAPI by Ghost @ Veyron Labs • Updated` })
     .setTimestamp(new Date(data.updatedAt || Date.now()));
 
   return embed;
@@ -211,7 +211,7 @@ function registerBotCommands(client, getPresenceFn) {
     // @Batsy ping
     if (cmd.toLowerCase() === 'ping') {
       const ping = client.ws.ping;
-      return message.reply(`🏓 Pong! Gateway latency: **${ping}ms**`);
+      return message.reply(`Pong! Gateway latency: **${ping}ms**`);
     }
 
     // @Batsy stats
@@ -221,13 +221,13 @@ function registerBotCommands(client, getPresenceFn) {
         const totalReqs = await redis.get('s0:stats:totalRequests') || 0;
         const embed = new EmbedBuilder()
           .setColor(0x5865F2)
-          .setTitle('📊 BatsyAPI Stats')
+          .setTitle('BatsyAPI Stats')
           .addFields(
             { name: 'Total API Requests', value: String(totalReqs || 0), inline: true },
             { name: 'Gateway Ping',        value: `${client.ws.ping}ms`,  inline: true },
             { name: 'Guilds',              value: String(client.guilds.cache.size), inline: true },
           )
-          .setFooter({ text: 'BatsyAPI by Venom @ Veyron Labs' })
+          .setFooter({ text: 'BatsyAPI by Ghost @ Veyron Labs' })
           .setTimestamp();
         return message.reply({ embeds: [embed] });
       } catch {

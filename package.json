@@ -1,13 +1,12 @@
 {
   "name": "batsyapi",
   "version": "1.0.0",
-  "description": "BatsyAPI — Discord Presence API by Venom @ Veyron Labs",
+  "description": "BatsyAPI — Discord Presence API by Ghost @ Veyron Labs",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "migrate": "node scripts/migrate.js",
-    "seed": "node scripts/seed.js",
     "deploy": "git pull origin main && npm install --omit=dev && pm2 restart batsy-api"
   },
   "dependencies": {
@@ -27,16 +26,13 @@
     "swagger-ui-express": "^5.0.0",
     "yamljs": "^0.3.0",
     "uuid": "^9.0.0",
-    "crypto": "^1.0.1",
-    "axios": "^1.6.2",
-    "node-cache": "^5.1.2",
     "winston": "^3.11.0",
     "winston-daily-rotate-file": "^4.7.1"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"
   },
-  "author": "Venom (Veyron Labs) <https://github.com/ItzGhost-xD>",
+  "author": "Ghost (Veyron Labs) <https://github.com/ItzGhost-xD>",
   "license": "MIT",
   "homepage": "https://github.com/ItzGhost-xD/BatsyAPI",
   "repository": {

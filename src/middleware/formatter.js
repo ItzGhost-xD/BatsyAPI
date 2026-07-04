@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  * GitHub    : https://github.com/ItzGhost-xD/BatsyAPI
  * License   : MIT © 2024 Veyron Labs
@@ -44,14 +44,14 @@ function activityBadge(act) {
     case 'custom':
       return `
         <div class="activity custom">
-          ${act.emoji ? `<img class="emoji" src="${act.emoji.url || ''}" alt="${act.emoji.name}" onerror="this.style.display='none'">` : ''}
+          ${act.emoji ? `<img class="emoji" src="${escHtml(act.emoji.url || '')}" alt="${escHtml(act.emoji.name || '')}" onerror="this.style.display='none'">` : ''}
           <span>${escHtml(act.state || act.name || '')}</span>
         </div>`;
     case 'spotify':
       return `
         <div class="activity spotify">
           <div class="sp-art-wrap">
-            ${act.albumArt ? `<img class="sp-art" src="${act.albumArt}" alt="album art">` : '<div class="sp-art-placeholder">♪</div>'}
+            ${act.albumArt ? `<img class="sp-art" src="${escHtml(act.albumArt)}" alt="album art">` : '<div class="sp-art-placeholder">♪</div>'}
           </div>
           <div class="sp-info">
             <div class="sp-label">Listening to Spotify</div>
@@ -64,7 +64,7 @@ function activityBadge(act) {
     case 'game':
       return `
         <div class="activity game">
-          ${act.largeImage?.url ? `<img class="game-icon" src="${act.largeImage.url}" alt="${escHtml(act.name)}">` : '<div class="game-icon-placeholder">🎮</div>'}
+          ${act.largeImage?.url ? `<img class="game-icon" src="${escHtml(act.largeImage.url)}" alt="${escHtml(act.name || '')}">` : '<div class="game-icon-placeholder">🎮</div>'}
           <div class="game-info">
             <div class="game-name">${escHtml(act.name || '')}</div>
             ${act.details ? `<div class="game-details">${escHtml(act.details)}</div>` : ''}
@@ -78,7 +78,7 @@ function activityBadge(act) {
           <div>
             <div class="stream-label">Streaming</div>
             <div class="stream-name">${escHtml(act.name || '')}</div>
-            ${act.url ? `<a class="stream-link" href="${escHtml(act.url)}" target="_blank">Watch Stream ↗</a>` : ''}
+            ${act.url ? `<a class="stream-link" href="${escHtml(act.url)}" target="_blank" rel="noopener noreferrer">Watch Stream ↗</a>` : ''}
           </div>
         </div>`;
     default:
@@ -99,12 +99,29 @@ function platformDots(clientStatus) {
     .join('');
 }
 
+// Every value interpolated into the HTML below goes through this,
+// including ones that "should" already be safe (e.g. CDN URLs built by
+// discord.js). That's intentional defense-in-depth: this data ultimately
+// originates from Discord Rich Presence payloads that other users'
+// clients construct, and a modified/self-bot client can put arbitrary
+// text in fields like activity names, custom status text, or asset
+// text. Escaping unconditionally means a future change to how any of
+// these fields are built upstream can't silently reintroduce an XSS gap
+// here.
 function escHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+// bannerColor gets interpolated directly into a <style> block below, not
+// an HTML attribute — escHtml (HTML-entity escaping) doesn't protect a
+// CSS/style context. Validate it's actually a hex color before use, and
+// fall back to the default gradient otherwise, rather than escaping.
+function safeColor(color) {
+  return /^#[0-9a-fA-F]{3,8}$/.test(color || '') ? color : null;
 }
 
 function renderHtml(data, meta = {}) {
@@ -150,7 +167,7 @@ function renderHtml(data, meta = {}) {
     /* Banner */
     .banner {
       height: 96px;
-      background: ${user.bannerColor ? user.bannerColor : 'linear-gradient(135deg, #5865f2, #7950f2)'};
+      background: ${safeColor(user.bannerColor) || 'linear-gradient(135deg, #5865f2, #7950f2)'};
       position: relative;
     }
     .banner img { width: 100%; height: 100%; object-fit: cover; }

@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  * GitHub    : https://github.com/ItzGhost-xD/BatsyAPI
  * License   : MIT © 2024 Veyron Labs
@@ -93,7 +93,14 @@ router.get('/:id/status', etagMiddleware(15), async (req, res) => {
 router.get('/:id/history', heavyLimiter, async (req, res) => {
   const { id }  = req.params;
   const limit   = Math.min(parseInt(req.query.limit || '50'), 200);
-  const since   = req.query.since ? new Date(req.query.since) : null;
+  let since = null;
+  if (req.query.since) {
+    const parsed = new Date(req.query.since);
+    if (isNaN(parsed.getTime())) {
+      return res.status(400).json({ error: 'Invalid `since` — must be an ISO 8601 date' });
+    }
+    since = parsed;
+  }
 
   if (!/^\d{17,20}$/.test(id))
     return res.status(400).json({ error: 'Invalid Discord user ID format' });

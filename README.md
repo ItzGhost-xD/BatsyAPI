@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚡ Discord Presence API
+#  Discord Presence API v1 (public)
 
 **Production-grade REST + WebSocket API for real-time Discord presence data**
 
@@ -16,7 +16,7 @@ Status badges · Online/Idle/DND/Offline · Spotify · Rich Presence · Games ·
 
 ---
 
-## ✨ Features
+##  Features
 
 | Feature | Details |
 |---|---|
@@ -34,13 +34,19 @@ Status badges · Online/Idle/DND/Offline · Spotify · Rich Presence · Games ·
 
 ---
 
+##  Info
+
+This is version 1 available for public use, to use the latest version join us on [Discord](https://discord.gg/72Xj7VeUYg)
+
+---
+
 ## 🚀 Quick Start
 
 ### Option A — Docker (recommended)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/discord-presence-api.git
-cd discord-presence-api
+git clone https://github.com/ItzGhost-xD/BatsyAPI.git
+cd BatsyAPI
 
 cp .env.example .env
 # Edit .env — set DISCORD_BOT_TOKEN at minimum
@@ -54,8 +60,8 @@ Open **http://localhost:3000/docs** — Swagger UI.
 ### Option B — Local Node.js
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/discord-presence-api.git
-cd discord-presence-api
+git clone https://github.com/ItzGhost-xD/BatsyAPI.git
+cd BatsyAPI
 
 npm install
 cp .env.example .env
@@ -246,17 +252,27 @@ Copy `.env.example` to `.env` and fill in:
 | `DISCORD_BOT_TOKEN` | — | **Required for live data.** From Discord Developer Portal |
 | `PORT` | `3000` | HTTP port |
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection string |
+| `REDIS_PASSWORD` | — | **Required if using `docker compose up`.** Redis refuses to start without it. |
 | `REDIS_TTL` | `300` | Presence cache TTL in seconds |
 | `REDIS_USER_TTL` | `3600` | User profile cache TTL in seconds |
 | `MONGODB_URI` | `mongodb://localhost:27017/discord_presence` | MongoDB connection string |
-| `RATE_LIMIT_MAX` | `100` | Requests per minute per IP |
+| `MONGO_PASSWORD` | — | **Required if using `docker compose up`.** Sets the Mongo root password; `MONGODB_URI` for the `api` container is built from this automatically. |
+| `RATE_LIMIT_MAX` | `100` | Requests per minute per IP (enforced via a shared Redis store — consistent across shards) |
 | `WS_RATE_LIMIT_MAX` | `10` | Max WebSocket connections per IP |
-| `API_KEY_REQUIRED` | `false` | Set `true` to enable API key gate |
+| `API_KEY_REQUIRED` | `false` | Set `true` to enable API key gate on both REST **and** WebSocket |
 | `API_KEYS` | — | Comma-separated valid keys |
 | `ETAG_SECRET` | — | HMAC secret for ETag signing |
+| `DEPLOY_SECRET` | — | HMAC secret for the `/deploy` GitHub webhook. Leave unset to disable the webhook entirely (recommended if you're using the `.github/workflows/deploy.yml` Actions-based deploy instead — see below). |
 | `SHARD_COUNT` | `1` | Total number of shards (horizontal scaling) |
 | `SHARD_ID` | `0` | This instance's shard index (0-indexed) |
 | `LOG_LEVEL` | `info` | Winston log level |
+
+### A note on `/deploy`
+
+This repo ships **two** ways to auto-deploy on push: a GitHub Actions workflow (`.github/workflows/deploy.yml`, SSH-based) and an in-app webhook (`src/routes/deploy.js`, HMAC-based, does a local `git pull` + restart). Running both is redundant. Pick one:
+
+- **GitHub Actions (recommended)** — no public endpoint needed on your server at all; auth is GitHub Secrets + your SSH key.
+- **Webhook** — simpler (no SSH key management) but needs `DEPLOY_SECRET` set to something real (not left blank) or the endpoint refuses all requests by design. If you use it, also restrict access at Cloudflare/Nginx to [GitHub's published webhook IP ranges](https://api.github.com/meta).
 
 ---
 
@@ -293,8 +309,8 @@ Discord Gateway ──► presenceUpdate event ──► Redis cache + pub/sub �
 
 ```bash
 # 1. Clone on your server
-git clone https://github.com/YOUR_USERNAME/discord-presence-api.git
-cd discord-presence-api
+git clone https://github.com/ItzGhost-xD/BatsyAPI.git
+cd BatsyAPI
 
 # 2. Configure
 cp .env.example .env
@@ -397,6 +413,22 @@ curl "http://localhost:3000/v1/users/111111111111111111"          # HTML card
 curl "http://localhost:3000/v1/users/111111111111111111?format=json"  # JSON
 curl "http://localhost:3000/v1/users/111111111111111111/status"   # status only
 ```
+
+---
+
+## 🗺️ Roadmap / Possible Future Additions
+
+Nothing here is committed — just things that would be natural next steps for this project:
+
+- **True multi-region sharding** — right now `SHARD_ID`/`SHARD_COUNT` split cache keys, but all shards still hit one Redis/Mongo. A future version could support fully independent Redis instances per region with cross-region presence lookups routed by shard.
+- **Per-guild scoping** — currently any tracked user is global; could add an optional `guildId` scope so the same API can serve multiple Discord servers with isolated data/rate limits.
+- **Webhooks out** — instead of only WebSocket push, let consumers register a URL to receive `PRESENCE_UPDATE` events server-side (useful for bots/services that don't want to hold a persistent socket open).
+- **GraphQL endpoint** alongside REST for clients that want to request only specific presence fields.
+- **Historical analytics dashboard** — a small built-in UI over `/v1/analytics/*` (charts of uptime %, most-played games, status distribution) rather than requiring consumers to build their own.
+- **OAuth2 login flow** so a user can authorize *their own* presence to be tracked/exposed, instead of the bot needing to share a guild with them.
+- **Configurable data retention** — currently history/analytics collections use fixed TTL indexes; could expose this as a per-deployment setting.
+- **Signed asset proxying** — proxy Spotify album art / Discord CDN images through the API itself (with caching) instead of hot-linking, so client apps don't depend on Discord's CDN uptime.
+- **Admin dashboard** for managing API keys, viewing rate-limit hits, and revoking access without editing `.env` and restarting.
 
 ---
 

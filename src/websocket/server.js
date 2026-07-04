@@ -1,6 +1,6 @@
 /**
  * BatsyAPI — Discord Presence API
- * Developer : Venom
+ * Developer : Ghost
  * Team      : Veyron Labs
  * GitHub    : https://github.com/ItzGhost-xD/BatsyAPI
  * License   : MIT © 2024 Veyron Labs
@@ -18,8 +18,32 @@ const subscriptions = new Map();
 // Track per-IP connection count for WS rate limiting
 const ipConnections = new Map();
 
+// req.socket.remoteAddress is what Node/Express actually see the peer as.
+// When running behind Nginx/Cloudflare, that peer is your own reverse
+// proxy, so express's `trust proxy` setting (see app.js) plus this
+// helper is what makes X-Forwarded-For meaningful — but only because
+// the origin server is firewalled so nothing else can reach it directly
+// and spoof that header. If you ever expose this server directly to the
+// internet, switch this back to req.socket.remoteAddress only.
 function ipOf(req) {
   return req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+}
+
+// The REST API's apiKeyAuth middleware only covers Express routes — the
+// WebSocket upgrade happens outside Express's routing entirely, so
+// setting API_KEY_REQUIRED=true previously had no effect on /ws at all.
+// This checks the same config during the handshake, before upgrade.
+function isAuthorized(req) {
+  if (!config.auth.required) return true;
+
+  const url = new URL(req.url, 'http://localhost');
+  const keyFromQuery  = url.searchParams.get('apiKey') || '';
+  const authHeader    = req.headers['authorization'] || '';
+  const keyFromHeader = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const keyFromXKey   = req.headers['x-api-key'] || '';
+
+  const key = keyFromHeader || keyFromXKey || keyFromQuery;
+  return !!key && config.auth.keys.includes(key);
 }
 
 function send(ws, payload) {
@@ -66,7 +90,24 @@ async function startPresenceFan() {
 
 // ── Message handlers ──────────────────────────────────────────────────
 
+const WS_MSG_LIMIT = 30;       // messages
+const WS_MSG_WINDOW_MS = 10_000; // per 10s
+
 async function handleMessage(ws, raw) {
+  // Basic per-connection flood guard. Subscriptions themselves are
+  // capped at 25/connection already, but nothing previously stopped a
+  // client from sending thousands of SUBSCRIBE/UNSUBSCRIBE messages per
+  // second and burning CPU/Redis calls.
+  const now = Date.now();
+  if (!ws._msgWindowStart || now - ws._msgWindowStart > WS_MSG_WINDOW_MS) {
+    ws._msgWindowStart = now;
+    ws._msgCount = 0;
+  }
+  ws._msgCount++;
+  if (ws._msgCount > WS_MSG_LIMIT) {
+    return send(ws, { type: 'ERROR', code: 4429, message: 'Message rate limit exceeded' });
+  }
+
   let msg;
   try {
     msg = JSON.parse(raw);
@@ -162,6 +203,15 @@ function createWsServer(httpServer) {
   wss.on('close', () => clearInterval(heartbeat));
 
   wss.on('connection', (ws, req) => {
+    if (!isAuthorized(req)) {
+      send(ws, {
+        type: 'ERROR', code: 4401,
+        message: 'API key required. Connect with ?apiKey=... or an Authorization: Bearer header.',
+      });
+      ws.close(4401, 'Unauthorized');
+      return;
+    }
+
     const ip = ipOf(req);
     const connCount = (ipConnections.get(ip) || 0) + 1;
 
@@ -184,7 +234,7 @@ function createWsServer(httpServer) {
       type: 'HELLO',
       message: 'Discord Presence WebSocket v1',
       sessionId: ws.id,
-      docs: 'https://github.com/your-org/discord-presence-api#websocket',
+      docs: 'https://github.com/ItzGhost-xD/BatsyAPI.git',
     });
 
     ws.on('pong', () => { ws.isAlive = true; });
@@ -203,13 +253,19 @@ function createWsServer(httpServer) {
   });
 
   logger.info('WebSocket server running on /ws');
+  wsServerInstance = wss;
   return wss;
 }
 
-// Stats endpoint helper
+// Stats endpoint helper — call after createWsServer() has run.
+// Previously this tried to spread a number (or undefined) from a bogus
+// prototype lookup, which throws at call time; it now reports real,
+// live numbers from the actual running server instance.
+let wsServerInstance = null;
+
 function wsStats() {
   return {
-    activeConnections: [...require('ws').WebSocketServer?.prototype?.clients?.size ?? 0],
+    activeConnections: wsServerInstance ? wsServerInstance.clients.size : 0,
     trackedUsers: subscriptions.size,
     subscriptions: [...subscriptions.entries()].map(([userId, clients]) => ({
       userId,

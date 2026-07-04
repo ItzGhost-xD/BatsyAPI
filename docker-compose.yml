@@ -10,8 +10,9 @@ services:
       - PORT=3000
       - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
       - REDIS_URL=redis://redis:6379
-      - MONGODB_URI=mongodb://mongo:27017/discord_presence
-      - ETAG_SECRET=${ETAG_SECRET:-change-me-in-production}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in your .env — do not deploy without it}
+      - MONGODB_URI=mongodb://batsy:${MONGO_PASSWORD:?Set MONGO_PASSWORD in your .env — do not deploy without it}@mongo:27017/discord_presence?authSource=admin
+      - ETAG_SECRET=${ETAG_SECRET:?Set ETAG_SECRET in your .env}
       - RATE_LIMIT_MAX=100
       - LOG_LEVEL=info
     depends_on:
@@ -22,17 +23,24 @@ services:
     restart: unless-stopped
     networks:
       - presence-net
+    # No host port for anything except the API itself — Redis/Mongo stay
+    # internal to the compose network and are never reachable from outside.
 
   # Scale horizontally: docker compose up --scale api=3
   # Each gets a different SHARD_ID via an env override
 
   redis:
     image: redis:7-alpine
-    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --save ""
-    ports:
-      - "6379:6379"
+    # requirepass comes from REDIS_PASSWORD — never run Redis without a
+    # password, even on an internal network, as a defense-in-depth measure.
+    command: redis-server --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD in your .env} --maxmemory 256mb --maxmemory-policy allkeys-lru --save ""
+    # Intentionally NOT publishing 6379 to the host. Redis has no business
+    # being reachable from outside the Docker network — this was previously
+    # exposed on 0.0.0.0:6379 with no password, which is a critical
+    # misconfiguration (open Redis instances get wiped/ransomed by bots
+    # scanning the internet within minutes).
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -44,12 +52,16 @@ services:
 
   mongo:
     image: mongo:7
-    ports:
-      - "27017:27017"
+    # Intentionally NOT publishing 27017 to the host, same reasoning as Redis.
+    # Access it from your own machine via `docker compose exec mongo mongosh`
+    # or a temporary port-forward when you actually need to, rather than
+    # leaving it open permanently.
     environment:
       - MONGO_INITDB_DATABASE=discord_presence
+      - MONGO_INITDB_ROOT_USERNAME=batsy
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:?Set MONGO_PASSWORD in your .env}
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/discord_presence --quiet
+      test: echo 'db.runCommand("ping").ok' | mongosh -u batsy -p ${MONGO_PASSWORD} --authenticationDatabase admin localhost:27017/discord_presence --quiet
       interval: 15s
       timeout: 5s
       retries: 5
@@ -63,9 +75,11 @@ services:
   redis-commander:
     image: rediscommander/redis-commander:latest
     environment:
-      - REDIS_HOSTS=local:redis:6379
+      - REDIS_HOSTS=local:redis:6379:0:${REDIS_PASSWORD}
+    # Bound to localhost only — this is a dev convenience tool with no
+    # auth of its own, never expose it on a public interface.
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       - redis
     networks:

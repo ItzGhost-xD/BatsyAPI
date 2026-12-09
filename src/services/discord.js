@@ -11,7 +11,7 @@ const config = require('../../config');
 const logger = require('../utils/logger');
 const redis  = require('./redis');
 const { parsePresence, avatarUrl, bannerUrl } = require('./presenceParser');
-const { PresenceSnapshot } = require('../models');
+const { PresenceSnapshot, isConnected: isMongoConnected } = require('../models');
 const { registerBotCommands } = require('./botCommands');
 
 let client = null;
@@ -126,7 +126,7 @@ async function handlePresenceUpdate(oldPresence, newPresence) {
     await redis.set(PRESENCE_LAST_KEY(parsed.userId), parsed, 60 * 60 * 24 * 7);
     if (parsed.user) await redis.set(USER_KEY(parsed.userId), parsed.user, config.redis.userTtl);
 
-    PresenceSnapshot.create({
+    if (isMongoConnected()) PresenceSnapshot.create({
       userId:       parsed.userId,
       guildId:      parsed.guildId,
       status:       parsed.status,

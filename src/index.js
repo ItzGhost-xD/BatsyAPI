@@ -24,12 +24,15 @@ async function main() {
 
   // 2. MongoDB (optional — analytics degrade gracefully)
   const db = require('./models');
-  try {
+    if (config.mongo.uri) {
+    try {
     await db.connect();
   } catch (e) {
     logger.warn('MongoDB unavailable — analytics disabled', { err: e.message });
   }
-
+    } else {
+    logger.warn('MONGODB_URI not set — analytics disabled');
+    }
   // 3. Discord gateway (mock mode when no token set)
   const discordService = config.discord.token
     ? require('./services/discord')

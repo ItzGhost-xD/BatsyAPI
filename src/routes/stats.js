@@ -6,7 +6,7 @@
 
 const router = require('express').Router();
 const redis  = require('../services/redis');
-const { PresenceSnapshot, RequestLog } = require('../models');
+const { PresenceSnapshot, RequestLog, isConnected: isMongoConnected } = require('../models');
 const logger = require('../utils/logger');
 
 // Redis key constants — prefixed with batsy: so they're easy to find
@@ -48,7 +48,7 @@ router.get('/', async (req, res) => {
 
     // Optional MongoDB enrichment — degrades gracefully if Mongo offline
     let mongo = {};
-    try {
+    if (isMongoConnected()) try {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const [r24, u24] = await Promise.all([
         RequestLog.countDocuments({ ts: { $gte: since } }),

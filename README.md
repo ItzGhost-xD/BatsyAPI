@@ -1,6 +1,5 @@
-> [!NOTE]
-> BatsyAPI is no longer actively maintained or hosted. The repository is being kept available as an archive of the project and its backend/infrastructure work.
-<div align="center">
+> **Live:** [demo](https://batsyapi.onrender.com/) · [docs](https://batsyapi.onrender.com/docs) · [health](https://batsyapi.onrender.com/health)
+
 
 #  Discord Presence API v1 (public)
 
